@@ -204,16 +204,6 @@ const announcePlaybackStarted = () => {
   void requestWakeLock()
 }
 
-const pauseOnPageHide = () => {
-  platineRef.value?.pause?.()
-}
-
-const pauseOnWindowBlur = () => {
-  if (document.hidden) {
-    platineRef.value?.pause?.()
-  }
-}
-
 watch(isOpen, (open) => {
   if (!isSelfPlayMode.value) {
     cleanupSpaceListener()
@@ -266,10 +256,6 @@ onMounted(() => {
     return
   }
 
-  document.addEventListener('visibilitychange', pauseOnPageHide)
-  window.addEventListener('pagehide', pauseOnPageHide)
-  window.addEventListener('blur', pauseOnWindowBlur)
-
   setupEscapeListener()
 })
 
@@ -277,10 +263,6 @@ onBeforeUnmount(() => {
   if (!isSelfPlayMode.value) {
     return
   }
-
-  document.removeEventListener('visibilitychange', pauseOnPageHide)
-  window.removeEventListener('pagehide', pauseOnPageHide)
-  window.removeEventListener('blur', pauseOnWindowBlur)
 
   cleanupEscapeListener()
 })
