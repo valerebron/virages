@@ -32,6 +32,16 @@ class Sampler {
     return String(this.audioContext.state) === 'running'
   }
 
+  /** Joue un <audio> muet pour déclencher la pause des autres médias (Media Session API) */
+  private triggerMediaSessionPause(fileUrl: string) {
+    const trigger = new Audio()
+    trigger.src = fileUrl
+    trigger.muted = true
+    ;(trigger as HTMLAudioElement & { playsInline: boolean }).playsInline = true
+    trigger.play().catch(() => {})
+    trigger.onended = () => trigger.remove()
+  }
+
   constructor() {
     this.compressorNode.threshold.value = -10
     this.compressorNode.knee.value = 20
@@ -114,7 +124,12 @@ class Sampler {
     this.play(safePosition)
   }
 
-  play(offset = 0, withAcceleration = true) {
+  play(offset = 0, withAcceleration = true, fileUrl?: string) {
+    // Déclencher la pause des autres médias sur mobile
+    if (fileUrl) {
+      this.triggerMediaSessionPause(fileUrl)
+    }
+
     // Annuler le timeout d'arrêt programmé s'il existe
     if (this.stopTimeoutId !== null) {
       clearTimeout(this.stopTimeoutId)

@@ -187,18 +187,20 @@ const initPlatine = (element: HTMLElement) => {
     }
 
     disc.value.callbacks.onDragStart = async () => {
-      if (sampler.value && disc.value) {
+      if (sampler.value && disc.value && props.card) {
         const canPlay = await sampler.value.ensureAudioContextRunning()
         if (!canPlay) return
 
-        sampler.value.play(disc.value.secondsPlayed || 0, false)
+        const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
+        sampler.value.play(disc.value.secondsPlayed || 0, false, fileUrl)
       }
     }
 
     disc.value.callbacks.onDragEnded = (secondsPlayed) => {
-      if (!sampler.value || !disc.value) return
+      if (!sampler.value || !disc.value || !props.card) return
 
-      sampler.value.play(Math.max(0, secondsPlayed), false)
+      const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
+      sampler.value.play(Math.max(0, secondsPlayed), false, fileUrl)
       updateTurns()
     }
 
@@ -274,6 +276,8 @@ const play = async (position = 0, withAcceleration = true) => {
     return false
   }
 
+  const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
+
   if (position === 0) {
     disc.value.setAngle(0)
     isEndOfTrack.value = false
@@ -281,7 +285,7 @@ const play = async (position = 0, withAcceleration = true) => {
     progressPercentage.value = progressConfig.value.minPercentage
   }
 
-  sampler.value.play(position, withAcceleration)
+  sampler.value.play(position, withAcceleration, fileUrl)
 
   if (withAcceleration) {
     disc.value.powerOnWithAcceleration()
@@ -323,7 +327,7 @@ const formatDebugTime = (seconds: number) => {
 }
 
 const jumpToPosition = async (position: number) => {
-  if (!disc.value || !sampler.value) return false
+  if (!disc.value || !sampler.value || !props.card) return false
 
   const duration = getDuration()
   if (!Number.isFinite(duration) || duration <= 0) {
@@ -331,8 +335,9 @@ const jumpToPosition = async (position: number) => {
   }
 
   const target = Math.max(0, Math.min(position, duration))
+  const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
 
-  sampler.value.play(target, false)
+  sampler.value.play(target, false, fileUrl)
   disc.value.setAngle(target * 0.75 * Math.PI * 2)
   updateTurns()
   void requestWakeLock()
@@ -425,7 +430,7 @@ const Reverse = () => {
 }
 
 const Rewind = async () => {
-  if (!disc.value || !sampler.value) return
+  if (!disc.value || !sampler.value || !props.card) return
 
   if (disc.value.isStopped()) {
     await play(0, false)
