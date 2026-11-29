@@ -39,8 +39,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build card-tools library
-        run: pnpm --filter card-tools build:lib
+      - name: Build card library
+        run: pnpm --filter card build:lib
         working-directory: ./
 
       - name: Build box web app

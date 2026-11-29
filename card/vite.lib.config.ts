@@ -8,7 +8,7 @@ export default defineConfig({
     lib: {
       entry: path.resolve(import.meta.dirname, 'src/index.ts'),
       name: 'CardTools',
-      fileName: (format) => `card-tools.${format}.js`,
+      fileName: (format) => `card.${format}.js`,
       formats: ['es', 'umd'],
     },
     rollupOptions: {
@@ -25,7 +25,7 @@ export default defineConfig({
           if (assetInfo.name?.endsWith('.css')) return 'style.css'
           return `assets/[name]-[hash][extname]`
         },
-        entryFileNames: `card-tools.[format].js`,
+        entryFileNames: `card.[format].js`,
         chunkFileNames: `assets/[name]-[hash].js`,
       },
     },

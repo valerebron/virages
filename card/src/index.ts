@@ -1,4 +1,4 @@
-// Main entry point for card-tools library
+// Main entry point for card library
 
 // Library styles (includes Tailwind utilities)
 import './style.lib.css'

@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Card, CardData, CardUnicode } from 'card-tools'
+import { Card, CardData, CardUnicode } from 'card'
 
 const route = useRoute()
 const id = route.params.id ?? 'default'
@@ -41,5 +41,5 @@ const card = ref<CardData>({
 </script>
 
 <style>
-@import 'card-tools/style.css';
+@import 'card/style.css';
 </style>

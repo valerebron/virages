@@ -23,7 +23,7 @@ importers:
       '@capacitor/core':
         specifier: ^8.6.0
         version: 8.6.2
-      card-tools:
+      card:
         specifier: workspace:*
         version: link:../card
       vue:

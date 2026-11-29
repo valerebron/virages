@@ -1,5 +1,5 @@
 {
-  "name": "card-tools",
+  "name": "card",
   "version": "0.1.0",
   "type": "module",
   "description": "Vue 3 component library for interactive audio cards with vinyl-style playback",
@@ -12,13 +12,13 @@
     "audio",
     "music-player"
   ],
-  "main": "./dist/card-tools.umd.js",
-  "module": "./dist/card-tools.es.js",
+  "main": "./dist/card.umd.js",
+  "module": "./dist/card.es.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/card-tools.es.js",
-      "require": "./dist/card-tools.umd.js",
+      "import": "./dist/card.es.js",
+      "require": "./dist/card.umd.js",
       "types": "./dist/index.d.ts"
     },
     "./style.css": "./dist/style.css"

@@ -17,11 +17,11 @@
     "box:rebuild": "pnpm card:build:lib && pnpm --filter box-app rebuild",
     "box:scrcpy": "pnpm --filter box-app scrcpy",
 
-    "card:dev": "pnpm --filter card-tools dev",
-    "card:build": "pnpm --filter card-tools build",
-    "card:build:lib": "pnpm --filter card-tools build:lib",
-    "card:preview": "pnpm --filter card-tools preview",
-    "card:deploy": "pnpm --filter card-tools deploy",
+    "card:dev": "pnpm --filter card dev",
+    "card:build": "pnpm --filter card build",
+    "card:build:lib": "pnpm --filter card build:lib",
+    "card:preview": "pnpm --filter card preview",
+    "card:deploy": "pnpm --filter card deploy",
 
     "tokywoky:compile": "pnpm --filter tokywoky compile",
     "tokywoky:upload": "pnpm --filter tokywoky upload",
