@@ -1,32 +1,15 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue'
+import { ref, onMounted, onUnmounted, readonly, type Ref } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import type { AppLightSensorPlugin, LightSensorEvent } from '@/types/capacitor'
 
-export interface LightSensorState {
-  listening: boolean
-  lastLux: number | null
-}
-
-export interface UseLightSensorReturn {
-  state: Ref<LightSensorState>
-  addLog: (message: string, type: 'lux' | 'info' | 'warning' | 'error') => void
-}
-
-export function useLightSensor(logFn: (msg: string, type: 'lux' | 'info' | 'warning' | 'error') => void): UseLightSensorReturn {
-  const state = ref<LightSensorState>({
-    listening: false,
-    lastLux: null
-  })
+export function useLightSensor(): Readonly<Ref<number | null>> {
+  const lux = ref<number | null>(null)
 
   let plugin: AppLightSensorPlugin | null = null
   let listenerRemover: (() => void) | null = null
 
   const initializePlugin = async () => {
-    if (!Capacitor.isPluginAvailable('AppLightSensor')) {
-      logFn('AppLightSensor plugin not available', 'error')
-      return
-    }
-
+    if (!Capacitor.isPluginAvailable('AppLightSensor')) return
     plugin = (Capacitor as any).Plugins.AppLightSensor as AppLightSensorPlugin
   }
 
@@ -35,26 +18,13 @@ export function useLightSensor(logFn: (msg: string, type: 'lux' | 'info' | 'warn
 
     try {
       const { remove } = await plugin.addListener('lightSensorEvent', (event: LightSensorEvent) => {
-        handleLightSensorEvent(event)
+        if (event.event !== 'log' || event.type !== 'lux') return
+        const match = event.message?.match(/LUX:\s*([\d.]+)/)
+        if (match) lux.value = parseFloat(match[1])
       })
       listenerRemover = remove
-      state.value.listening = true
-    } catch (e) {
-      logFn(`Light sensor listener error: ${(e as Error).message}`, 'error')
-    }
-  }
-
-  const handleLightSensorEvent = (event: LightSensorEvent) => {
-    const eventType = event.event || 'unknown'
-
-    if (eventType === 'log') {
-      logFn(event.message || '', event.type || 'info')
-      if (event.type === 'lux') {
-        const match = event.message?.match(/LUX:\s*([\d.]+)/)
-        if (match) {
-          state.value.lastLux = parseFloat(match[1])
-        }
-      }
+    } catch {
+      // Plugin listener unavailable
     }
   }
 
@@ -65,11 +35,7 @@ export function useLightSensor(logFn: (msg: string, type: 'lux' | 'info' | 'warn
 
   onUnmounted(() => {
     if (listenerRemover) listenerRemover()
-    state.value.listening = false
   })
 
-  return {
-    state: state as Readonly<Ref<LightSensorState>>,
-    addLog: logFn
-  }
+  return readonly(lux)
 }
