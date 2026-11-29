@@ -36,7 +36,7 @@ class Sampler {
   }
 
   /** Déclenche l'audio focus pour mettre en pause les autres médias (YouTube, Spotify, etc.) */
-  private triggerAudioFocus() {
+  triggerAudioFocus() {
     // Singleton: un seul élément audio pour toute la session
     if (Sampler._audioFocusElement) return
 
@@ -158,9 +158,6 @@ class Sampler {
   }
 
   play(offset = 0, withAcceleration = true, fileUrl?: string) {
-    // Déclencher l'audio focus pour mettre en pause les autres médias
-    this.triggerAudioFocus()
-
     // Annuler le timeout d'arrêt programmé s'il existe
     if (this.stopTimeoutId !== null) {
       clearTimeout(this.stopTimeoutId)

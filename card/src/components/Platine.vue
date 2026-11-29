@@ -271,12 +271,14 @@ const play = async (position = 0, withAcceleration = true) => {
   isFirstPlay.value = false
   if (!disc.value || !sampler.value || !props.card) return false
 
+  // IMPORTANT: Déclencher l'audio focus AVANT tout await (dans le user gesture)
+  const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
+  sampler.value.triggerAudioFocus()
+
   const canPlay = await sampler.value.ensureAudioContextRunning()
   if (!canPlay) {
     return false
   }
-
-  const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
 
   if (position === 0) {
     disc.value.setAngle(0)
