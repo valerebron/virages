@@ -181,6 +181,12 @@ const initPlatine = (element: HTMLElement) => {
   disc.value = new Disc(element)
   sampler.value = new Sampler()
 
+  // Callback quand l'audio focus est perdu (autre app démarre)
+  sampler.value.onAudioFocusLost = () => {
+    console.log('[Platine] Audio focus perdu -> pause')
+    pause()
+  }
+
   if (disc.value) {
     disc.value.callbacks.onStop = () => {
       sampler.value?.pause()
@@ -273,7 +279,7 @@ const play = async (position = 0, withAcceleration = true) => {
 
   // IMPORTANT: Déclencher l'audio focus AVANT tout await (dans le user gesture)
   const fileUrl = (props.card as any).fileUrl || (props.card as any).url_audio
-  sampler.value.triggerAudioFocus()
+  sampler.value.triggerAudioFocus(fileUrl)
 
   const canPlay = await sampler.value.ensureAudioContextRunning()
   if (!canPlay) {

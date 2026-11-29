@@ -14,8 +14,12 @@ class Sampler {
   private normalizationGain: number = 1
   private stopTimeoutId: number | null = null // ID du setTimeout pour annuler l'arrêt
 
+  /** Callback appelé quand l'audio focus est perdu (autre app démarre) */
+  public onAudioFocusLost?: () => void
+
   /** Élément audio silencieux pour l'audio focus (singleton partagé) */
   private static _audioFocusElement: HTMLAudioElement | null = null
+  private static _focusLostHandlerBound: (() => void) | null = null
 
   isAudioContextRunning() {
     return String(this.audioContext.state) === 'running'
@@ -35,30 +39,61 @@ class Sampler {
     return String(this.audioContext.state) === 'running'
   }
 
-  /** Déclenche l'audio focus pour mettre en pause les autres médias (YouTube, Spotify, etc.) */
-  triggerAudioFocus() {
-    // Singleton: un seul élément audio pour toute la session
-    if (Sampler._audioFocusElement) return
+  /** Declenche l audio focus pour mettre en pause les autres medias (YouTube, Spotify, etc.) */
+  triggerAudioFocus(fileUrl?: string) {
+    if (Sampler._audioFocusElement) {
+      const audio = Sampler._audioFocusElement
+      if (audio.paused || audio.ended) {
+        console.log("[AudioFocus] Reprise audio focus vole par autre app")
+        const playPromise = audio.play()
+        if (playPromise) {
+          playPromise.catch((e) => {
+            console.warn("[AudioFocus] replay() rejected:", e.name, e.message)
+          }).then(() => {
+            console.log("[AudioFocus] Audio focus reactive - paused:", audio.paused)
+          })
+        }
+      }
+      return
+    }
 
-    // 1 seconde de silence WAV (44.1kHz, 16-bit, mono) en base64
-    const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA'
+    const silentWav = "data:audio/wav;base64,UklGRl9vAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YWdvAAB9fQA/f38PPz8/w8PD7+/v7+/v4A//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA=="
 
-    const audio = new Audio(silentWav)
+    const audio = new Audio(fileUrl || silentWav)
     audio.loop = true
-    audio.volume = 0.001  // PAS muted ! Volume quasi nul mais audible pour le navigateur
+    audio.volume = 0.001
     ;(audio as HTMLAudioElement & { playsInline: boolean }).playsInline = true
-    audio.preload = 'auto'
+    audio.preload = "auto"
 
-    // Garder en vie dans le DOM
     document.body.appendChild(audio)
+
+    // Ecouter quand le navigateur met en pause notre element (autre app a pris le focus)
+    const handlePause = () => {
+      console.log("[AudioFocus] Focus perdu - autre media a demarre")
+      if (this.onAudioFocusLost) {
+        this.onAudioFocusLost()
+      }
+    }
+    audio.addEventListener("pause", handlePause)
+
+    // Media Session API: gerer l action "pause" demandee par le systeme
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler("pause", () => {
+          console.log("[AudioFocus] Media Session action pause recue")
+          if (this.onAudioFocusLost) {
+            this.onAudioFocusLost()
+          }
+        })
+      } catch {}
+    }
 
     const playPromise = audio.play()
     if (playPromise) {
-      playPromise.catch(() => {
-        // Si bloqué par autoplay, on réessaiera au prochain user gesture
-        console.warn('[AudioFocus] Autoplay bloqué, en attente de geste utilisateur')
+      playPromise.catch((e) => {
+        console.warn("[AudioFocus] play() rejected:", e.name, e.message)
       }).then(() => {
-        console.log('[AudioFocus] Audio focus activé - les autres médias devraient être en pause')
+        console.log("[AudioFocus] Audio focus active - paused:", audio.paused, "ended:", audio.ended)
       })
     }
 
