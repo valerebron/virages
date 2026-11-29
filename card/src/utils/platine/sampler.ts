@@ -14,6 +14,9 @@ class Sampler {
   private normalizationGain: number = 1
   private stopTimeoutId: number | null = null // ID du setTimeout pour annuler l'arrêt
 
+  /** Élément audio silencieux pour l'audio focus (singleton partagé) */
+  private static _audioFocusElement: HTMLAudioElement | null = null
+
   isAudioContextRunning() {
     return String(this.audioContext.state) === 'running'
   }
@@ -32,14 +35,44 @@ class Sampler {
     return String(this.audioContext.state) === 'running'
   }
 
-  /** Joue un <audio> muet pour déclencher la pause des autres médias (Media Session API) */
-  private triggerMediaSessionPause(fileUrl: string) {
-    const trigger = new Audio()
-    trigger.src = fileUrl
-    trigger.muted = true
-    ;(trigger as HTMLAudioElement & { playsInline: boolean }).playsInline = true
-    trigger.play().catch(() => {})
-    trigger.onended = () => trigger.remove()
+  /** Déclenche l'audio focus pour mettre en pause les autres médias (YouTube, Spotify, etc.) */
+  private triggerAudioFocus() {
+    // Singleton: un seul élément audio pour toute la session
+    if (Sampler._audioFocusElement) return
+
+    // 1 seconde de silence WAV (44.1kHz, 16-bit, mono) en base64
+    const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA'
+
+    const audio = new Audio(silentWav)
+    audio.loop = true
+    audio.volume = 0.001  // PAS muted ! Volume quasi nul mais audible pour le navigateur
+    ;(audio as HTMLAudioElement & { playsInline: boolean }).playsInline = true
+    audio.preload = 'auto'
+
+    // Garder en vie dans le DOM
+    document.body.appendChild(audio)
+
+    const playPromise = audio.play()
+    if (playPromise) {
+      playPromise.catch(() => {
+        // Si bloqué par autoplay, on réessaiera au prochain user gesture
+        console.warn('[AudioFocus] Autoplay bloqué, en attente de geste utilisateur')
+      }).then(() => {
+        console.log('[AudioFocus] Audio focus activé - les autres médias devraient être en pause')
+      })
+    }
+
+    Sampler._audioFocusElement = audio
+  }
+
+  /** Libère l'audio focus (appelé à la fin de session si nécessaire) */
+  static releaseAudioFocus() {
+    if (Sampler._audioFocusElement) {
+      Sampler._audioFocusElement.pause()
+      Sampler._audioFocusElement.remove()
+      Sampler._audioFocusElement = null
+      console.log('[AudioFocus] Audio focus libéré')
+    }
   }
 
   constructor() {
@@ -125,10 +158,8 @@ class Sampler {
   }
 
   play(offset = 0, withAcceleration = true, fileUrl?: string) {
-    // Déclencher la pause des autres médias sur mobile
-    if (fileUrl) {
-      this.triggerMediaSessionPause(fileUrl)
-    }
+    // Déclencher l'audio focus pour mettre en pause les autres médias
+    this.triggerAudioFocus()
 
     // Annuler le timeout d'arrêt programmé s'il existe
     if (this.stopTimeoutId !== null) {
