@@ -8,30 +8,23 @@ PAD = "          "
 
 # ===========================================================================
 # 1. MAPPING PHYSIQUE COHERENT (nom touche Minitel -> code evdev position QWERTY)
-#    Chaque touche est associee au code evdev de sa position sur un clavier US.
-#    Aucun fichier externe : tout est integre ici.
 # ===========================================================================
 PHYSICAL = {
-    # Lettres (positions QWERTY)
     "A": e.KEY_A, "Z": e.KEY_Z, "E": e.KEY_E, "R": e.KEY_R, "T": e.KEY_T,
     "Y": e.KEY_Y, "U": e.KEY_U, "I": e.KEY_I, "O": e.KEY_O, "P": e.KEY_P,
     "Q": e.KEY_Q, "S": e.KEY_S, "D": e.KEY_D, "F": e.KEY_F, "G": e.KEY_G,
     "H": e.KEY_H, "J": e.KEY_J, "K": e.KEY_K, "L": e.KEY_L,
     "W": e.KEY_W, "X": e.KEY_X, "C": e.KEY_C, "V": e.KEY_V, "B": e.KEY_B,
     "N": e.KEY_N,
-    # Chiffres (positions QWERTY)
     "1": e.KEY_1, "2": e.KEY_2, "3": e.KEY_3, "4": e.KEY_4, "5": e.KEY_5,
     "6": e.KEY_6, "7": e.KEY_7, "8": e.KEY_8, "9": e.KEY_9, "0": e.KEY_0,
     "*": e.KEY_KPASTERISK,
-    # Ponctuation (positions QWERTY)
     ";": e.KEY_SEMICOLON, "-": e.KEY_MINUS, ":": e.KEY_SEMICOLON,
     "?": e.KEY_SLASH, ".": e.KEY_DOT, ",": e.KEY_COMMA, "'": e.KEY_APOSTROPHE,
-    # Touches speciales
     "Espace": e.KEY_SPACE, "Tab": e.KEY_TAB, "Esc": e.KEY_ESC,
     "Fnct": e.KEY_RIGHTMETA, "Ctrl": e.KEY_LEFTCTRL,
     "Shift": e.KEY_LEFTSHIFT, "Entree": e.KEY_ENTER,
     "Haut": e.KEY_UP, "Gauche": e.KEY_LEFT, "Droite": e.KEY_RIGHT, "Bas": e.KEY_DOWN,
-    # Touches FX Minitel dans l'ordre
     "Sommaire": e.KEY_F1, "Annulation": e.KEY_F2, "Retour": e.KEY_F3,
     "Repetition": e.KEY_F4, "Guide": e.KEY_F5, "Suite": e.KEY_F6,
     "Correction": e.KEY_F7, "Envoi": e.KEY_F8, "Connexion/Fin": e.KEY_POWER,
@@ -39,35 +32,18 @@ PHYSICAL = {
 
 # ---------------------------------------------------------------------------
 # 2. FONCTION AZERTY : compensation dediee
-#    Prend un code evdev physique (QWERTY) et retourne le code a envoyer
-#    pour obtenir le bon caractere sur un clavier AZERTY (keymap FR).
 # ---------------------------------------------------------------------------
 def azerty(code):
-    """Compense la disposition AZERTY.
-
-    Sur un clavier AZERTY, certaines touches physiques produisent un autre
-    caractere que sur QWERTY. Cette fonction remappe le code evdev pour
-    compenser ce decalage.
-
-    Exemples :
-      - Touche physique Q (KEY_Q) affiche "A" en AZERTY
-      - Touche physique A (KEY_A) affiche "Q" en AZERTY
-      - Touche physique Z (KEY_Z) affiche "W" en AZERTY
-      - Touche physique W (KEY_W) affiche "Z" en AZERTY
-    """
     AZERTY_COMP = {
-        # Q <-> A
         e.KEY_Q: e.KEY_A,
         e.KEY_A: e.KEY_Q,
-        # Z <-> W
         e.KEY_Z: e.KEY_W,
         e.KEY_W: e.KEY_Z,
     }
     return AZERTY_COMP.get(code, code)
 
 # ===========================================================================
-# 3. MAPPING GPIO INTEGRE (plus de fichier externe)
-#    (GPIO_OUT, GPIO_IN) -> nom de la touche Minitel 1B
+# 3. MAPPING GPIO INTEGRE
 # ===========================================================================
 GPIO_MAPPING = {
     (24, 12): "A", (24, 6): "Z", (17, 6): "E", (12, 17): "R",
@@ -89,13 +65,16 @@ GPIO_MAPPING = {
     (20, 22): "Envoi", (5, 27): "Connexion/Fin",
 }
 
+# --- Réglages répétition touche maintenue ---
+REPEAT_DELAY = 0.40   # secondes avant la première répétition
+REPEAT_RATE  = 0.06   # secondes entre deux répétitions
+
 running = True
 def signal_handler(s, f):
     global running
     running = False
 
 def scan_all():
-    """Scanne toute la matrice et retourne le jeu des paires (out, in) pressees."""
     actives = set()
     for (out, inp) in GPIO_MAPPING.keys():
         GPIO.setup(out, GPIO.OUT, initial=GPIO.HIGH)
@@ -114,7 +93,6 @@ def main():
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
 
-    # Construire la table evdev finale : GPIO -> code evdev compense AZERTY
     codes = set()
     gpio_to_evdev = {}
     for (out, inp), nom in GPIO_MAPPING.items():
@@ -130,23 +108,39 @@ def main():
                 vendor=0x1234, product=0x5678, version=1)
 
     prev = {}
+    press_time = {}    # instant de la premiere pression
+    next_repeat = {}   # prochain instant pour envoyer une repetition
+
     print("Pilote clavier Minitel 1B actif.")
     print(str(len(GPIO_MAPPING)) + " touches configurees.")
     print("Mapping physique + compensation AZERTY integres.")
+    print("Repetition touche maintenue activee.")
     print("Ctrl+C pour arreter.")
     sys.stdout.flush()
 
     while running:
         presses = scan_all()
         actuels = set()
+        now = time.time()
         for out, inp in presses:
             actuels.add((out, inp))
             was = prev.get((out, inp), False)
             if not was:
+                # Nouvelle pression
                 code = gpio_to_evdev.get((out, inp))
                 if code is not None:
                     ui.write(e.EV_KEY, code, 1)
                 prev[(out, inp)] = True
+                press_time[(out, inp)] = now
+                next_repeat[(out, inp)] = now + REPEAT_DELAY
+            else:
+                # Touche maintenue : gerer la repetition automatique
+                nr = next_repeat.get((out, inp), 0)
+                if now >= nr:
+                    code = gpio_to_evdev.get((out, inp))
+                    if code is not None:
+                        ui.write(e.EV_KEY, code, 2)  # 2 = key repeat
+                    next_repeat[(out, inp)] = now + REPEAT_RATE
         if presses:
             ui.syn()
 
@@ -156,6 +150,8 @@ def main():
                 if code is not None:
                     ui.write(e.EV_KEY, code, 0)
                 prev[key] = False
+                press_time.pop(key, None)
+                next_repeat.pop(key, None)
         released = [k for k in list(prev.keys()) if k not in actuels]
         if released:
             ui.syn()
